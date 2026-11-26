@@ -22,19 +22,24 @@ function ensureDirectoryExists(filePath: string) {
 }
 
 function readLocalApplications(): JobApplication[] {
+  const map = new Map<string, JobApplication>();
   try {
-    if (fs.existsSync(RUNTIME_FALLBACK_FILE)) {
-      const data = fs.readFileSync(RUNTIME_FALLBACK_FILE, "utf-8");
-      return JSON.parse(data);
-    }
     if (fs.existsSync(SEED_FALLBACK_FILE)) {
-      const data = fs.readFileSync(SEED_FALLBACK_FILE, "utf-8");
-      return JSON.parse(data);
+      const seedData = JSON.parse(fs.readFileSync(SEED_FALLBACK_FILE, "utf-8")) as JobApplication[];
+      for (const item of seedData) {
+        if (item?.id) map.set(item.id, item);
+      }
+    }
+    if (RUNTIME_FALLBACK_FILE !== SEED_FALLBACK_FILE && fs.existsSync(RUNTIME_FALLBACK_FILE)) {
+      const runtimeData = JSON.parse(fs.readFileSync(RUNTIME_FALLBACK_FILE, "utf-8")) as JobApplication[];
+      for (const item of runtimeData) {
+        if (item?.id) map.set(item.id, item);
+      }
     }
   } catch (err) {
     console.warn("[applications] Notice reading local file:", err);
   }
-  return [];
+  return Array.from(map.values());
 }
 
 function writeLocalApplications(apps: JobApplication[]) {

@@ -3,6 +3,8 @@ import { PageHeader } from "@/components/ui/page-header";
 import { getJobApplications } from "@/lib/applications";
 import { ApplicationsClient } from "@/components/hr/applications-client";
 
+export const dynamic = "force-dynamic";
+
 export default async function HRApplicationsPage() {
   await requireRole(["hr", "super_admin"]);
 

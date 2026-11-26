@@ -26,6 +26,8 @@ import {
 import { getJobApplications } from "@/lib/applications";
 import { DealHrAssignSelector } from "@/components/deals/deal-hr-assign-selector";
 
+export const dynamic = "force-dynamic";
+
 interface Props {
   searchParams?: Promise<{ period?: string; from?: string; to?: string }>;
 }
