@@ -134,7 +134,7 @@ export function EmployeeRowActions({
           <button
             type="button"
             disabled={isPending}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-brand-navy hover:text-brand-navy-700 bg-brand-navy/5 hover:bg-brand-navy/15 dark:text-blue-300 dark:bg-blue-950/40 dark:hover:bg-blue-900/40 disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-brand-navy hover:text-brand-navy-700 bg-brand-navy-50 hover:bg-brand-navy/15 border border-brand-navy/15 disabled:opacity-50"
             title="Edit employee details"
           >
             <Pencil className="w-3.5 h-3.5" />
@@ -151,7 +151,7 @@ export function EmployeeRowActions({
                 id={`edit_emp_id_${profileId}`}
                 value={employeeId}
                 disabled
-                className="bg-slate-100/70 dark:bg-slate-800/50 cursor-not-allowed font-mono text-ink-muted"
+                className="bg-canvas cursor-not-allowed font-mono text-ink-muted"
               />
             </Field>
 
@@ -268,7 +268,7 @@ export function EmployeeRowActions({
             <button
               type="button"
               disabled={isPending}
-              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-amber-700 bg-amber-50 hover:bg-amber-100 dark:text-amber-300 dark:bg-amber-950/40 dark:hover:bg-amber-900/40 disabled:opacity-50"
+              className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-warning bg-warning-50 hover:bg-warning/15 border border-warning/25 disabled:opacity-50"
               title="Deactivate employee access"
             >
               {isPending ? (
@@ -296,7 +296,7 @@ export function EmployeeRowActions({
           type="button"
           onClick={handleToggleStatus}
           disabled={isPending}
-          className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-teal-700 bg-teal-50 hover:bg-teal-100 dark:text-teal-300 dark:bg-teal-950/40 dark:hover:bg-teal-900/40 disabled:opacity-50"
+          className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-brand-teal-700 bg-brand-teal-50 hover:bg-brand-teal/15 border border-brand-teal/25 disabled:opacity-50"
           title="Reactivate employee access"
         >
           {isPending ? (
@@ -316,7 +316,7 @@ export function EmployeeRowActions({
           <button
             type="button"
             disabled={isPending}
-            className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-danger-700 bg-danger-50 hover:bg-danger-100 dark:text-danger-300 dark:bg-danger-950/40 dark:hover:bg-danger-900/40 disabled:opacity-50"
+            className="inline-flex items-center gap-1 text-xs font-medium px-2 py-1 rounded transition text-danger bg-danger-50 hover:bg-danger/15 border border-danger/25 disabled:opacity-50"
             title="Permanently delete employee"
           >
             <Trash2 className="w-3.5 h-3.5" />

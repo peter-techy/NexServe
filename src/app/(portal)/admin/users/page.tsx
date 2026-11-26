@@ -67,7 +67,7 @@ export default async function AdminUsersPage() {
                     return (
                       <Tr
                         key={u.id}
-                        className={isDeactivated ? "opacity-75 bg-slate-50/50 dark:bg-slate-900/30" : undefined}
+                        className={isDeactivated ? "opacity-75 bg-canvas/60" : undefined}
                       >
                         <Td>
                           <div className="flex items-center gap-2">
@@ -84,7 +84,7 @@ export default async function AdminUsersPage() {
                               </span>
                             )}
                             {isDeactivated && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-danger-500/10 text-danger-600 font-semibold border border-danger-500/20">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-danger-50 text-danger font-semibold border border-danger/25">
                                 DEACTIVATED
                               </span>
                             )}

@@ -79,33 +79,33 @@ export function CreateEmployeeForm() {
   };
 
   return (
-    <Card className="backdrop-blur-md bg-white/80 dark:bg-slate-900/80 border border-slate-200/80 dark:border-slate-800/80 shadow-lg">
+    <Card>
       <CardHeader
         title="Create Employee Account"
         description="Add a new member to HR, Sales, or Administration"
       />
-      <CardBody className="p-4 space-y-4">
+      <CardBody className="space-y-4">
         {errorMsg && (
-          <div className="flex items-center gap-2 p-3 text-xs rounded-lg bg-danger-500/10 border border-danger-500/20 text-danger-700 dark:text-danger-400">
+          <div className="flex items-center gap-2 p-3 text-xs rounded-lg bg-danger-50 border border-danger/25 text-danger">
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
 
         {createdCredentials && (
-          <div className="p-3 text-xs rounded-xl bg-teal-500/10 border border-teal-500/30 text-teal-800 dark:text-teal-300 space-y-2">
-            <div className="flex items-center gap-1.5 font-semibold text-teal-700 dark:text-teal-400">
+          <div className="p-3 text-xs rounded-xl bg-brand-teal-50 border border-brand-teal/25 text-brand-teal-700 space-y-2">
+            <div className="flex items-center gap-1.5 font-semibold text-brand-teal-700">
               <CheckCircle2 className="w-4 h-4 shrink-0" />
               <span>{successMsg || "Account Created Successfully!"}</span>
             </div>
-            <div className="bg-white/90 dark:bg-slate-950/70 p-2.5 rounded-lg border border-teal-500/20 font-mono text-[11px] space-y-1 text-ink">
+            <div className="bg-surface/90 p-2.5 rounded-lg border border-brand-teal/20 font-mono text-[11px] space-y-1 text-ink">
               <div className="flex justify-between">
                 <span className="text-ink-muted">Work Email:</span>
                 <span className="font-semibold select-all">{createdCredentials.email}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">Password:</span>
-                <span className="font-semibold select-all text-brand-navy dark:text-teal-300">{createdCredentials.password}</span>
+                <span className="font-semibold select-all text-brand-navy">{createdCredentials.password}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-ink-muted">Department:</span>
