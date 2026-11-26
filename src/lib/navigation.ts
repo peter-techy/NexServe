@@ -32,6 +32,7 @@ const salesItems: NavItem[] = [
   { label: "Clients", href: "/sales/clients", icon: "clients" },
   { label: "Follow-ups", href: "/sales/follow-ups", icon: "followups" },
   { label: "Payments", href: "/sales/payments", icon: "payments" },
+  { label: "Transaction History", href: "/finance/transactions", icon: "audit" },
   { label: "Attendance / Work Sessions", href: "/sales/attendance", icon: "attendance" },
 ];
 
@@ -39,6 +40,7 @@ const hrItems: NavItem[] = [
   { label: "Dashboard", href: "/hr/dashboard", icon: "dashboard" },
   { label: "Job Applications", href: "/hr/applications", icon: "recruitment" },
   { label: "Clients", href: "/hr/clients", icon: "clients" },
+  { label: "Transaction History", href: "/finance/transactions", icon: "audit" },
   { label: "Deals Handover", href: "/hr/deals", icon: "activity" },
   { label: "Employees", href: "/hr/employees", icon: "employees" },
   { label: "Employee Activity", href: "/hr/activity", icon: "activity" },
@@ -71,6 +73,7 @@ export function navFor(role: AppRole): NavGroup[] {
         { label: "Clients", href: "/sales/clients", icon: "clients" },
         { label: "Follow-ups", href: "/sales/follow-ups", icon: "followups" },
         { label: "Payments", href: "/sales/payments", icon: "payments" },
+        { label: "Transaction History", href: "/finance/transactions", icon: "audit" },
         { label: "Work Sessions", href: "/sales/attendance", icon: "attendance" },
       ],
     },

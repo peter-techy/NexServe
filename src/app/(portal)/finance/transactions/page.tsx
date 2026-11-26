@@ -47,7 +47,7 @@ function formatIstDateTime(iso: string | null | undefined): string {
 }
 
 export default async function FinanceTransactionsPage({ searchParams }: Props) {
-  await requireRole(["finance", "super_admin", "hr"]);
+  const session = await requireRole(["finance", "super_admin", "hr", "sales"]);
   const params = await searchParams;
 
   const page = Number(params.page) || 1;
@@ -60,12 +60,14 @@ export default async function FinanceTransactionsPage({ searchParams }: Props) {
       ? params.status
       : undefined;
 
+  const isSalesOnly = session.profile.role === "sales";
   const history = await getTransactionHistory({
+    salespersonId: isSalesOnly ? session.profile.id : undefined,
     fromDate,
     toDate,
     status: statusFilter,
     search: params.q,
-    includeRazorpay: true,
+    includeRazorpay: !isSalesOnly,
   });
 
   const total = history.transactions.length;

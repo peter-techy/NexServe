@@ -1,13 +1,13 @@
 import { requireRole } from "@/lib/auth";
 import { listClientPayments, TRANSACTION_HISTORY_START_DATE } from "@/lib/payments";
 import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardBody } from "@/components/ui/card";
+import { Card, CardHeader, CardBody } from "@/components/ui/card";
 import { Table, TableWrap, Th, Td, Tr, Pagination } from "@/components/ui/table";
 import { PaymentStatusBadge } from "@/components/ui/badge";
 import { KpiCard, EmptyState } from "@/components/ui/feedback";
 import { PaymentGeneratorModal } from "@/components/payments/payment-generator-modal";
 import { CopyPaymentLinkButton } from "@/components/payments/copy-payment-link-button";
-import { Search, IndianRupee, Clock, CheckCircle2, Link2, Download } from "lucide-react";
+import { Search, IndianRupee, Clock, CheckCircle2, Link2, Download, Receipt } from "lucide-react";
 import Link from "next/link";
 
 export const dynamic = "force-dynamic";
@@ -56,7 +56,13 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
         title="Payment Links & Onboarding"
         description="Generate unique shareable payment links for clients and track payment status (from Mon 23/11/2026)"
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/finance/transactions"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
+            >
+              <Receipt className="size-3.5" /> Transaction History
+            </Link>
             <a
               href={`/api/payments/history?format=csv&from=${encodeURIComponent(fromDate)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
@@ -147,6 +153,10 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
 
       {/* Client Payments Table with Sales Portal Columns */}
       <Card>
+        <CardHeader
+          title="Transaction History (From Monday, 23/11/2026)"
+          description="Payment links and client transactions synchronized from 23 November 2026 onwards"
+        />
         <TableWrap>
           <Table>
             <thead>

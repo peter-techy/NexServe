@@ -168,6 +168,18 @@ export default async function AdminDashboardPage() {
           />
           <CardBody className="p-3 space-y-1">
             <Button asChild variant="ghost" className="w-full justify-between text-xs">
+              <Link href="/finance/transactions">
+                <span>Transaction History (From Mon 23/11/2026)</span>
+                <ArrowRight className="size-3.5 text-ink-subtle" />
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" className="w-full justify-between text-xs">
+              <Link href="/finance/dashboard">
+                <span>Finance Department Workspace</span>
+                <ArrowRight className="size-3.5 text-ink-subtle" />
+              </Link>
+            </Button>
+            <Button asChild variant="ghost" className="w-full justify-between text-xs">
               <Link href="/sales/dashboard">
                 <span>Sales Department Workspace</span>
                 <ArrowRight className="size-3.5 text-ink-subtle" />
