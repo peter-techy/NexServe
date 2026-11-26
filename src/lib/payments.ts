@@ -516,6 +516,62 @@ export async function completePayment(
   return null;
 }
 
+/**
+ * Deletes a Pending client payment record across Supabase (`client_payments` and `audit_logs`)
+ * and local fallback storage. Completed or failed payments cannot be deleted.
+ */
+export async function deletePendingPayment(idOrToken: string): Promise<{
+  ok: boolean;
+  deletedId?: string;
+  linkToken?: string | null;
+  error?: string;
+}> {
+  const existing = await getPaymentByIdOrToken(idOrToken);
+  if (!existing) {
+    return { ok: false, error: "Payment record not found." };
+  }
+
+  if (existing.status !== "Pending") {
+    return { ok: false, error: "Only pending payments can be deleted." };
+  }
+
+  try {
+    const admin = createAdminClient();
+
+    await admin
+      .from("client_payments")
+      .delete()
+      .eq("id", existing.id)
+      .eq("status", "Pending");
+
+    const { error: auditErr } = await admin
+      .from("audit_logs")
+      .delete()
+      .eq("entity_type", AUDIT_ENTITY_TYPE)
+      .eq("entity_id", existing.id);
+
+    if (auditErr) {
+      console.warn("[payments] Audit store delete error:", auditErr.message);
+    }
+  } catch (err) {
+    console.warn("[payments] DB deletePendingPayment error:", err);
+  }
+
+  const localList = readLocalPayments();
+  const filtered = localList.filter(
+    (p) => p.id !== existing.id && (!existing.link_token || p.link_token !== existing.link_token)
+  );
+  if (filtered.length !== localList.length) {
+    writeLocalPayments(filtered);
+  }
+
+  return {
+    ok: true,
+    deletedId: existing.id,
+    linkToken: existing.link_token,
+  };
+}
+
 function toIstDayStartMs(dateStr: string): number | null {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
   const ms = Date.parse(`${dateStr}T00:00:00+05:30`);

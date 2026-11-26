@@ -7,6 +7,7 @@ import { Table, TableWrap, Th, Td, Tr, Pagination } from "@/components/ui/table"
 import { Badge, PaymentStatusBadge } from "@/components/ui/badge";
 import { KpiCard, EmptyState } from "@/components/ui/feedback";
 import { CopyPaymentLinkButton } from "@/components/payments/copy-payment-link-button";
+import { DeletePaymentButton } from "@/components/payments/delete-payment-button";
 import {
   Search,
   IndianRupee,
@@ -61,6 +62,8 @@ export default async function FinanceTransactionsPage({ searchParams }: Props) {
       : undefined;
 
   const isSalesOnly = session.profile.role === "sales";
+  const canDeletePending =
+    session.profile.role === "finance" || session.profile.role === "super_admin";
   const history = await getTransactionHistory({
     salespersonId: isSalesOnly ? session.profile.id : undefined,
     fromDate,
@@ -326,12 +329,21 @@ export default async function FinanceTransactionsPage({ searchParams }: Props) {
                     </Td>
 
                     <Td className="text-right">
-                      <div className="flex items-center justify-end gap-2">
+                      <div className="inline-flex items-center justify-end gap-1.5">
                         {txn.link_token || txn.source !== "Razorpay" ? (
                           <CopyPaymentLinkButton paymentId={txn.link_token || txn.id} />
                         ) : (
                           <span className="text-xs text-slate-400">Synced</span>
                         )}
+                        {canDeletePending &&
+                          txn.status === "Pending" &&
+                          txn.source !== "Razorpay" && (
+                            <DeletePaymentButton
+                              paymentId={txn.id}
+                              amount={txn.amount}
+                              clientName={txn.client_name}
+                            />
+                          )}
                       </div>
                     </Td>
                   </Tr>

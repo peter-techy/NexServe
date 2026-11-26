@@ -7,6 +7,7 @@ import {
   getPaymentByIdOrToken,
   updateClientOnboarding,
   completePayment,
+  deletePendingPayment,
 } from "@/lib/payments";
 import { env } from "@/lib/env";
 import type { ActionState } from "@/lib/types";
@@ -52,6 +53,7 @@ export async function createPaymentLinkAction(
     revalidatePath("/sales/payments");
     revalidatePath("/finance/dashboard");
     revalidatePath("/finance/clients");
+    revalidatePath("/finance/transactions");
     revalidatePath("/hr/clients");
 
     return {
@@ -116,7 +118,9 @@ export async function submitClientOnboardingAction(
 
     revalidatePath(`/pay/${paymentId}`);
     revalidatePath("/sales/payments");
+    revalidatePath("/finance/dashboard");
     revalidatePath("/finance/clients");
+    revalidatePath("/finance/transactions");
     revalidatePath("/hr/clients");
 
     return {
@@ -172,6 +176,7 @@ export async function completeClientPaymentAction(
     revalidatePath("/sales/payments");
     revalidatePath("/finance/dashboard");
     revalidatePath("/finance/clients");
+    revalidatePath("/finance/transactions");
     revalidatePath("/hr/clients");
 
     return {
@@ -183,6 +188,59 @@ export async function completeClientPaymentAction(
     return {
       ok: false,
       message: err?.message || "Error completing payment.",
+    };
+  }
+}
+
+/**
+ * Deletes a Pending payment link/record. Restricted strictly to Finance and Super Admin roles.
+ */
+export async function deletePendingPaymentAction(
+  paymentId: string
+): Promise<{ ok: boolean; message: string }> {
+  const session = await getSession();
+  if (!session || !session.profile.is_active) {
+    return { ok: false, message: "Authentication required. Please log in." };
+  }
+
+  if (session.profile.role !== "finance" && session.profile.role !== "super_admin") {
+    return {
+      ok: false,
+      message: "Only Finance and administrators can delete pending payments.",
+    };
+  }
+
+  const trimmedId = (paymentId || "").trim();
+  if (!trimmedId) {
+    return { ok: false, message: "Missing payment identifier." };
+  }
+
+  try {
+    const result = await deletePendingPayment(trimmedId);
+    if (!result.ok) {
+      return {
+        ok: false,
+        message: result.error || "Failed to delete pending payment.",
+      };
+    }
+
+    revalidatePath("/finance/dashboard");
+    revalidatePath("/finance/clients");
+    revalidatePath("/finance/transactions");
+    revalidatePath("/sales/payments");
+    revalidatePath("/hr/clients");
+    if (result.deletedId) {
+      revalidatePath(`/pay/${result.deletedId}`);
+    }
+    if (result.linkToken) {
+      revalidatePath(`/pay/${result.linkToken}`);
+    }
+
+    return { ok: true, message: "Pending payment deleted successfully." };
+  } catch (err: any) {
+    return {
+      ok: false,
+      message: err?.message || "Failed to delete pending payment.",
     };
   }
 }

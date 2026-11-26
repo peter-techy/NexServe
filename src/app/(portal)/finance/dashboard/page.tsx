@@ -8,6 +8,7 @@ import { PaymentStatusBadge } from "@/components/ui/badge";
 import { KpiCard, EmptyState } from "@/components/ui/feedback";
 import { Button } from "@/components/ui/button";
 import { CopyPaymentLinkButton } from "@/components/payments/copy-payment-link-button";
+import { DeletePaymentButton } from "@/components/payments/delete-payment-button";
 import {
   IndianRupee,
   Clock,
@@ -137,7 +138,16 @@ export default async function FinanceDashboardPage() {
                           })}
                         </Td>
                         <Td className="text-right">
-                          <CopyPaymentLinkButton paymentId={tx.id} />
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            <CopyPaymentLinkButton paymentId={tx.id} />
+                            {tx.status === "Pending" && (
+                              <DeletePaymentButton
+                                paymentId={tx.id}
+                                amount={tx.amount}
+                                clientName={tx.client_name}
+                              />
+                            )}
+                          </div>
                         </Td>
                       </Tr>
                     ))

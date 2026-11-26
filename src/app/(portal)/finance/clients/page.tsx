@@ -6,6 +6,7 @@ import { Table, TableWrap, Th, Td, Tr, Pagination } from "@/components/ui/table"
 import { PaymentStatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/feedback";
 import { CopyPaymentLinkButton } from "@/components/payments/copy-payment-link-button";
+import { DeletePaymentButton } from "@/components/payments/delete-payment-button";
 import { Search, IndianRupee, User, Filter, FileSpreadsheet, Download } from "lucide-react";
 import Link from "next/link";
 
@@ -212,7 +213,16 @@ export default async function FinanceClientsPage({ searchParams }: Props) {
 
                     {/* Actions */}
                     <Td className="text-right">
-                      <CopyPaymentLinkButton paymentId={item.id} />
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        <CopyPaymentLinkButton paymentId={item.id} />
+                        {item.status === "Pending" && (
+                          <DeletePaymentButton
+                            paymentId={item.id}
+                            amount={item.amount}
+                            clientName={item.client_name}
+                          />
+                        )}
+                      </div>
                     </Td>
                   </Tr>
                 ))
