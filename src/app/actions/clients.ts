@@ -72,6 +72,18 @@ export async function createClientWithActivityAction(prevState: ActionState, for
     }
   }
 
+  const chatPhotoFiles = (formData.getAll("chat_photos") as File[]).filter(
+    (file) => file && file instanceof File && file.size > 0
+  );
+  const callRecordingFiles = (formData.getAll("call_recordings") as File[]).filter(
+    (file) => file && file instanceof File && file.size > 0
+  );
+  if (chatPhotoFiles.length === 0 && callRecordingFiles.length === 0) {
+    fieldErrors.proofs = [
+      "At least one interaction proof (chat screenshot or call recording) is required.",
+    ];
+  }
+
   if (Object.keys(fieldErrors).length > 0) {
     return {
       ok: false,
@@ -155,22 +167,16 @@ export async function createClientWithActivityAction(prevState: ActionState, for
   const activityId = newActivity.id;
 
   // 3. Process any proofs uploaded (Chat Screenshots, Call Recordings)
-  const chatPhotoFiles = formData.getAll("chat_photos") as File[];
-  const callRecordingFiles = formData.getAll("call_recordings") as File[];
   const uploadedProofs: ProofItem[] = [];
 
   for (const file of chatPhotoFiles) {
-    if (file && file instanceof File && file.size > 0) {
-      const p = await uploadProofFile(file, activityId, "chat_photo");
-      if (p) uploadedProofs.push(p);
-    }
+    const p = await uploadProofFile(file, activityId, "chat_photo");
+    if (p) uploadedProofs.push(p);
   }
 
   for (const file of callRecordingFiles) {
-    if (file && file instanceof File && file.size > 0) {
-      const p = await uploadProofFile(file, activityId, "call_recording");
-      if (p) uploadedProofs.push(p);
-    }
+    const p = await uploadProofFile(file, activityId, "call_recording");
+    if (p) uploadedProofs.push(p);
   }
 
   if (uploadedProofs.length > 0) {

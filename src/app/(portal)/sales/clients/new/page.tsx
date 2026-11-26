@@ -26,6 +26,12 @@ export default function NewClientPage() {
   const [forwardToHr, setForwardToHr] = React.useState(false);
   const [hrList, setHrList] = React.useState<HrMember[]>([]);
   const [selectedHrId, setSelectedHrId] = React.useState("");
+  const [chatFiles, setChatFiles] = React.useState<File[]>([]);
+  const [callFiles, setCallFiles] = React.useState<File[]>([]);
+  const [proofError, setProofError] = React.useState<string | null>(null);
+  const chatInputRef = React.useRef<HTMLInputElement>(null);
+  const callInputRef = React.useRef<HTMLInputElement>(null);
+  const proofSectionRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
     if (workStatus === "Done") {
@@ -57,6 +63,49 @@ export default function NewClientPage() {
     }
   };
 
+  const syncInputFiles = (input: HTMLInputElement | null, files: File[]) => {
+    if (!input) return;
+    const dt = new DataTransfer();
+    files.forEach((f) => dt.items.add(f));
+    input.files = dt.files;
+  };
+
+  const handleChatFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    setChatFiles(files);
+    if (files.length > 0) setProofError(null);
+  };
+
+  const handleCallFilesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    setCallFiles(files);
+    if (files.length > 0) setProofError(null);
+  };
+
+  const removeChatFile = (index: number) => {
+    const next = chatFiles.filter((_, i) => i !== index);
+    setChatFiles(next);
+    syncInputFiles(chatInputRef.current, next);
+  };
+
+  const removeCallFile = (index: number) => {
+    const next = callFiles.filter((_, i) => i !== index);
+    setCallFiles(next);
+    syncInputFiles(callInputRef.current, next);
+  };
+
+  const handleFormSubmit = (e: React.FormEvent<HTMLFormElement>) => {
+    const hasChat = (chatInputRef.current?.files?.length || 0) > 0 || chatFiles.length > 0;
+    const hasCall = (callInputRef.current?.files?.length || 0) > 0 || callFiles.length > 0;
+    if (!hasChat && !hasCall) {
+      e.preventDefault();
+      setProofError("At least one interaction proof (chat screenshot or call recording) is required.");
+      proofSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
+    setProofError(null);
+  };
+
   return (
     <div className="max-w-4xl mx-auto">
       <PageHeader
@@ -69,7 +118,7 @@ export default function NewClientPage() {
         ]}
       />
 
-      <form action={formAction}>
+      <form action={formAction} onSubmit={handleFormSubmit}>
         {state?.message && !state.ok && (
           <Alert tone="danger" className="mb-6">{state.message}</Alert>
         )}
@@ -425,57 +474,119 @@ export default function NewClientPage() {
           </Card>
 
           {/* Section G: Interaction Proofs (Chat Photos & Call Recordings) */}
-          <Card>
-            <CardHeader
-              title="G. Interaction Proofs & Recordings (Optional)"
-              description="Attach WhatsApp / LinkedIn chat screenshots or call recording audio to verify this conversation"
-            />
-            <CardBody className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Chat Photos Dropzone */}
-                <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-4">
-                  <div className="flex items-center gap-2 mb-2 text-sky-800 font-semibold text-xs">
-                    <ImageIcon className="size-4 text-sky-600" />
-                    <span>Chat Screenshots & Photos</span>
+          <div ref={proofSectionRef}>
+            <Card>
+              <CardHeader
+                title={
+                  <>
+                    G. Interaction Proofs &amp; Recordings <span className="text-danger">*</span>
+                  </>
+                }
+                description="Attach WhatsApp / LinkedIn chat screenshots or call recording audio to verify this conversation (Required)"
+              />
+              <CardBody className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Chat Photos Dropzone */}
+                  <div className="rounded-2xl border-2 border-dashed border-sky-200 bg-sky-50/40 p-4">
+                    <div className="flex items-center gap-2 mb-2 text-sky-800 font-semibold text-xs">
+                      <ImageIcon className="size-4 text-sky-600" />
+                      <span>Chat Screenshots &amp; Photos</span>
+                    </div>
+                    <p className="text-[11px] text-ink-muted mb-3">
+                      Upload screenshots of conversation proof (PNG, JPG, WebP)
+                    </p>
+                    <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white border border-sky-300 text-sky-700 text-xs font-semibold cursor-pointer hover:bg-sky-50 transition shadow-2xs">
+                      <Upload className="size-3.5" /> Select Chat Photo(s)
+                      <input
+                        ref={chatInputRef}
+                        type="file"
+                        name="chat_photos"
+                        accept="image/*"
+                        multiple
+                        onChange={handleChatFilesChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {chatFiles.length > 0 && (
+                      <ul className="mt-3 space-y-1.5">
+                        {chatFiles.map((file, idx) => (
+                          <li
+                            key={`${file.name}-${file.size}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-white border border-sky-200 px-2.5 py-1.5 text-xs text-ink"
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <FileCheck className="size-3.5 text-sky-600 shrink-0" />
+                              <span className="truncate">{file.name}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeChatFile(idx)}
+                              className="text-ink-subtle hover:text-danger shrink-0"
+                              aria-label={`Remove ${file.name}`}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
                   </div>
-                  <p className="text-[11px] text-ink-muted mb-3">
-                    Upload screenshots of conversation proof (PNG, JPG, WebP)
-                  </p>
-                  <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white border border-sky-300 text-sky-700 text-xs font-semibold cursor-pointer hover:bg-sky-50 transition shadow-2xs">
-                    <Upload className="size-3.5" /> Select Chat Photo(s)
-                    <input
-                      type="file"
-                      name="chat_photos"
-                      accept="image/*"
-                      multiple
-                      className="hidden"
-                    />
-                  </label>
+
+                  {/* Call Recordings Dropzone */}
+                  <div className="rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/40 p-4">
+                    <div className="flex items-center gap-2 mb-2 text-amber-800 font-semibold text-xs">
+                      <Mic className="size-4 text-amber-600" />
+                      <span>Call Recordings &amp; Voice Notes</span>
+                    </div>
+                    <p className="text-[11px] text-ink-muted mb-3">
+                      Upload phone call audio or voice note (MP3, M4A, WAV)
+                    </p>
+                    <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-700 text-xs font-semibold cursor-pointer hover:bg-amber-50 transition shadow-2xs">
+                      <Upload className="size-3.5" /> Select Call Recording(s)
+                      <input
+                        ref={callInputRef}
+                        type="file"
+                        name="call_recordings"
+                        accept="audio/*,.m4a,.mp3,.wav,.ogg"
+                        multiple
+                        onChange={handleCallFilesChange}
+                        className="hidden"
+                      />
+                    </label>
+                    {callFiles.length > 0 && (
+                      <ul className="mt-3 space-y-1.5">
+                        {callFiles.map((file, idx) => (
+                          <li
+                            key={`${file.name}-${file.size}-${idx}`}
+                            className="flex items-center justify-between gap-2 rounded-lg bg-white border border-amber-200 px-2.5 py-1.5 text-xs text-ink"
+                          >
+                            <span className="flex items-center gap-1.5 min-w-0">
+                              <Volume2 className="size-3.5 text-amber-600 shrink-0" />
+                              <span className="truncate">{file.name}</span>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeCallFile(idx)}
+                              className="text-ink-subtle hover:text-danger shrink-0"
+                              aria-label={`Remove ${file.name}`}
+                            >
+                              <X className="size-3.5" />
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
                 </div>
 
-                {/* Call Recordings Dropzone */}
-                <div className="rounded-2xl border-2 border-dashed border-amber-200 bg-amber-50/40 p-4">
-                  <div className="flex items-center gap-2 mb-2 text-amber-800 font-semibold text-xs">
-                    <Mic className="size-4 text-amber-600" />
-                    <span>Call Recordings & Voice Notes</span>
-                  </div>
-                  <p className="text-[11px] text-ink-muted mb-3">
-                    Upload phone call audio or voice note (MP3, M4A, WAV)
+                {(proofError || state?.fieldErrors?.proofs?.[0]) && (
+                  <p className="text-xs text-danger font-medium">
+                    {proofError || state?.fieldErrors?.proofs?.[0]}
                   </p>
-                  <label className="flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-white border border-amber-300 text-amber-700 text-xs font-semibold cursor-pointer hover:bg-amber-50 transition shadow-2xs">
-                    <Upload className="size-3.5" /> Select Call Recording(s)
-                    <input
-                      type="file"
-                      name="call_recordings"
-                      accept="audio/*,.m4a,.mp3,.wav,.ogg"
-                      multiple
-                      className="hidden"
-                    />
-                  </label>
-                </div>
-              </div>
-            </CardBody>
-          </Card>
+                )}
+              </CardBody>
+            </Card>
+          </div>
 
           <div className="flex items-center justify-end gap-3 pt-4">
             <Button asChild variant="secondary">
