@@ -48,6 +48,7 @@ const hrItems: NavItem[] = [
 
 const financeItems: NavItem[] = [
   { label: "Dashboard", href: "/finance/dashboard", icon: "dashboard" },
+  { label: "Transaction History", href: "/finance/transactions", icon: "payments" },
   { label: "Clients", href: "/finance/clients", icon: "clients" },
 ];
 
@@ -77,6 +78,7 @@ export function navFor(role: AppRole): NavGroup[] {
       label: "Finance",
       items: [
         { label: "Finance Dashboard", href: "/finance/dashboard", icon: "dashboard" },
+        { label: "Transaction History", href: "/finance/transactions", icon: "payments" },
         { label: "Clients", href: "/finance/clients", icon: "clients" },
       ],
     },

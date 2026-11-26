@@ -1,5 +1,5 @@
 import { requireRole } from "@/lib/auth";
-import { listClientPayments } from "@/lib/payments";
+import { listClientPayments, TRANSACTION_HISTORY_START_DATE } from "@/lib/payments";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardBody } from "@/components/ui/card";
 import { Table, TableWrap, Th, Td, Tr, Pagination } from "@/components/ui/table";
@@ -16,6 +16,7 @@ interface Props {
   searchParams: Promise<{
     q?: string;
     status?: string;
+    from?: string;
     page?: string;
   }>;
 }
@@ -26,6 +27,7 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
 
   const page = Number(params.page) || 1;
   const pageSize = 15;
+  const fromDate = params.from || TRANSACTION_HISTORY_START_DATE;
 
   const isSalesOnly = session.profile.role === "sales";
   const salespersonFilter = isSalesOnly ? session.profile.id : undefined;
@@ -34,6 +36,7 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
     salespersonId: salespersonFilter,
     status: (params.status === "Done" || params.status === "Pending") ? params.status : undefined,
     search: params.q,
+    fromDate,
   });
 
   const total = payments.length;
@@ -51,11 +54,11 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
     <div className="space-y-6">
       <PageHeader
         title="Payment Links & Onboarding"
-        description="Generate unique shareable payment links for clients and track payment status"
+        description="Generate unique shareable payment links for clients and track payment status (from Mon 23/11/2026)"
         actions={
           <div className="flex items-center gap-2">
             <a
-              href="/api/payments/history?format=csv"
+              href={`/api/payments/history?format=csv&from=${encodeURIComponent(fromDate)}`}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 transition"
             >
               <Download className="size-3.5" /> Export CSV
@@ -97,7 +100,7 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
       <Card>
         <CardBody className="p-4">
           <form method="GET" className="grid grid-cols-1 gap-3 md:grid-cols-12">
-            <div className="md:col-span-8 relative">
+            <div className="md:col-span-6 relative">
               <Search className="pointer-events-none absolute left-3 top-3 size-4 text-slate-400" />
               <input
                 type="text"
@@ -118,6 +121,16 @@ export default async function SalesPaymentsPage({ searchParams }: Props) {
                 <option value="Pending">Pending</option>
                 <option value="Done">Done</option>
               </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <input
+                type="date"
+                name="from"
+                defaultValue={fromDate}
+                title="From Date (defaults to Monday 23/11/2026)"
+                className="w-full rounded-xl border border-slate-200 bg-white py-2 px-3 text-xs text-slate-800 focus:border-[#185fa5] focus:outline-hidden focus:ring-1 focus:ring-[#185fa5]"
+              />
             </div>
 
             <div className="md:col-span-1 flex items-center justify-end">

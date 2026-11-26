@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth";
-import { listClientPayments } from "@/lib/payments";
+import { getTransactionHistory, TRANSACTION_HISTORY_START_DATE } from "@/lib/payments";
+import type { TransactionStatus } from "@/lib/types";
 
 function csvEscape(val: unknown): string {
   if (val === null || val === undefined) return "";
@@ -24,30 +25,43 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   const statusParam = searchParams.get("status");
-  const status = statusParam === "Done" || statusParam === "Pending" ? statusParam : undefined;
+  const status: TransactionStatus | undefined =
+    statusParam === "Done" || statusParam === "Pending" || statusParam === "Failed"
+      ? statusParam
+      : undefined;
   const search = searchParams.get("q") || undefined;
+  const fromDate = searchParams.get("from") || TRANSACTION_HISTORY_START_DATE;
+  const toDate = searchParams.get("to") || undefined;
   const format = (searchParams.get("format") || "json").toLowerCase();
 
   const salespersonId =
     session.profile.role === "sales" ? session.profile.id : undefined;
 
-  const payments = await listClientPayments({
-    salespersonId,
-    status,
-    search,
-  });
+  const { transactions, razorpaySynced, razorpayError, summary } =
+    await getTransactionHistory({
+      salespersonId,
+      status,
+      search,
+      fromDate,
+      toDate,
+      includeRazorpay: session.profile.role !== "sales",
+    });
 
   if (format === "csv") {
     const headers = [
       "Payment ID",
+      "Razorpay Payment ID",
       "Client Name",
       "Business Name",
       "Phone",
+      "Email",
       "Location",
       "Deadline",
+      "Method",
+      "VPA",
       "Amount (INR)",
       "Status",
-      "Razorpay Payment ID",
+      "Source",
       "Paid At",
       "Salesperson",
       "Created At",
@@ -55,20 +69,24 @@ export async function GET(request: NextRequest) {
 
     const lines = [
       headers.map(csvEscape).join(","),
-      ...payments.map((p) =>
+      ...transactions.map((t) =>
         [
-          p.id,
-          p.client_name || "",
-          p.business_name || "",
-          p.phone || "",
-          p.location || "",
-          p.deadline || "",
-          p.amount,
-          p.status,
-          p.razorpay_payment_id || "",
-          p.paid_at || "",
-          p.salesperson_name || "",
-          p.created_at,
+          t.id,
+          t.razorpay_payment_id || "",
+          t.client_name || "",
+          t.business_name || "",
+          t.phone || "",
+          t.email || "",
+          t.location || "",
+          t.deadline || "",
+          t.method || "",
+          t.vpa || "",
+          t.amount,
+          t.status,
+          t.source,
+          t.paid_at || "",
+          t.salesperson_name || "",
+          t.created_at,
         ]
           .map(csvEscape)
           .join(",")
@@ -80,37 +98,29 @@ export async function GET(request: NextRequest) {
       status: 200,
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="nexserve-payments-history-${today}.csv"`,
+        "Content-Disposition": `attachment; filename="nexserve-transactions-${fromDate}-to-${today}.csv"`,
         "Cache-Control": "no-store",
       },
     });
   }
 
-  let totalCollected = 0;
-  let totalPending = 0;
-  let countDone = 0;
-  let countPending = 0;
-  for (const p of payments) {
-    if (p.status === "Done") {
-      totalCollected += p.amount;
-      countDone += 1;
-    } else {
-      totalPending += p.amount;
-      countPending += 1;
-    }
-  }
-
   return NextResponse.json(
     {
       ok: true,
+      fromDate,
+      toDate: toDate || null,
+      razorpaySynced,
+      razorpayError: razorpayError || null,
       summary: {
-        totalCollected,
-        totalPending,
-        countDone,
-        countPending,
-        totalRecords: payments.length,
+        totalCollected: summary.totalCollected,
+        totalPending: summary.totalPending,
+        totalFailed: summary.totalFailed,
+        countDone: summary.countDone,
+        countPending: summary.countPending,
+        countFailed: summary.countFailed,
+        totalRecords: summary.totalCount,
       },
-      payments,
+      payments: transactions,
     },
     {
       headers: {

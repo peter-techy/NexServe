@@ -189,6 +189,33 @@ export interface ActionState {
 
 export type PaymentStatus = "Pending" | "Done";
 
+export type TransactionStatus = "Done" | "Pending" | "Failed";
+export type TransactionSource = "Portal" | "Razorpay" | "Portal + Razorpay";
+
+export interface TransactionRecord {
+  id: string;
+  link_token?: string | null;
+  razorpay_payment_id: string | null;
+  razorpay_order_id?: string | null;
+  client_name: string | null;
+  business_name: string | null;
+  phone: string | null;
+  email?: string | null;
+  location: string | null;
+  deadline: string | null;
+  amount: number;
+  currency: string;
+  status: TransactionStatus;
+  method?: string | null;
+  vpa?: string | null;
+  description?: string | null;
+  salesperson_id?: string | null;
+  salesperson_name?: string | null;
+  source: TransactionSource;
+  paid_at: string | null;
+  created_at: string;
+}
+
 export interface ClientPayment {
   id: string;
   link_token: string;

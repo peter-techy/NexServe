@@ -1,9 +1,14 @@
 import "server-only";
 import { createAdminClient } from "@/lib/supabase/admin";
-import type { ClientPayment, PaymentStatus } from "@/lib/types";
+import { env } from "@/lib/env";
+import type { ClientPayment, PaymentStatus, TransactionRecord, TransactionStatus } from "@/lib/types";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
+
+/** Official production go-live cutoff date for Transaction History (Monday, 23 Nov 2026). */
+export const TRANSACTION_HISTORY_START_DATE = "2026-11-23";
+export const TRANSACTION_HISTORY_START_ISO = "2026-11-23T00:00:00+05:30";
 
 const SEED_FALLBACK_FILE = path.join(process.cwd(), ".data", "client_payments.json");
 const RUNTIME_FALLBACK_FILE =
@@ -511,6 +516,18 @@ export async function completePayment(
   return null;
 }
 
+function toIstDayStartMs(dateStr: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const ms = Date.parse(`${dateStr}T00:00:00+05:30`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function toIstDayEndMs(dateStr: string): number | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) return null;
+  const ms = Date.parse(`${dateStr}T23:59:59.999+05:30`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
 /**
  * Lists all client payments, unified across Sales, Finance, and HR.
  */
@@ -518,6 +535,8 @@ export async function listClientPayments(filters?: {
   salespersonId?: string;
   status?: "Pending" | "Done";
   search?: string;
+  fromDate?: string;
+  toDate?: string;
 }): Promise<ClientPayment[]> {
   let payments: ClientPayment[] = [];
   let loadedFromDb = false;
@@ -563,6 +582,26 @@ export async function listClientPayments(filters?: {
     payments = payments.filter((p) => p.status === filters.status);
   }
 
+  if (filters?.fromDate) {
+    const startMs = toIstDayStartMs(filters.fromDate);
+    if (startMs !== null) {
+      payments = payments.filter((p) => {
+        const ts = Date.parse(p.paid_at || p.created_at);
+        return !Number.isNaN(ts) && ts >= startMs;
+      });
+    }
+  }
+
+  if (filters?.toDate) {
+    const endMs = toIstDayEndMs(filters.toDate);
+    if (endMs !== null) {
+      payments = payments.filter((p) => {
+        const ts = Date.parse(p.paid_at || p.created_at);
+        return !Number.isNaN(ts) && ts <= endMs;
+      });
+    }
+  }
+
   if (filters?.search) {
     const q = filters.search.toLowerCase().trim();
     payments = payments.filter(
@@ -580,36 +619,290 @@ export async function listClientPayments(filters?: {
 }
 
 /**
- * Calculates finance metrics across all client payment records.
+ * Fetches live transactions directly from Razorpay starting from `fromDate` (defaults to Mon 23 Nov 2026).
+ * Fails gracefully with a short timeout so pages remain fast even on restricted networks.
  */
-export async function getFinanceMetrics(): Promise<{
+export async function fetchRazorpayTransactions(options?: {
+  fromDate?: string;
+  toDate?: string;
+}): Promise<{ items: TransactionRecord[]; synced: boolean; error?: string }> {
+  const keyId = env.razorpayKeyId();
+  const keySecret = env.razorpayKeySecret();
+
+  if (!keyId || !keySecret) {
+    return { items: [], synced: false, error: "Razorpay API keys not configured" };
+  }
+
+  const fromDate = options?.fromDate || TRANSACTION_HISTORY_START_DATE;
+  const fromMs = toIstDayStartMs(fromDate) ?? Date.parse(TRANSACTION_HISTORY_START_ISO);
+  const fromSec = Math.floor(fromMs / 1000);
+
+  const params = new URLSearchParams({
+    from: String(fromSec),
+    count: "100",
+  });
+
+  if (options?.toDate) {
+    const toMs = toIstDayEndMs(options.toDate);
+    if (toMs !== null) {
+      params.set("to", String(Math.floor(toMs / 1000)));
+    }
+  }
+
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+
+  try {
+    const res = await fetch(`https://api.razorpay.com/v1/payments?${params.toString()}`, {
+      method: "GET",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      return { items: [], synced: false, error: `Razorpay returned HTTP ${res.status}` };
+    }
+
+    const contentType = res.headers.get("content-type") || "";
+    if (!contentType.includes("application/json")) {
+      return { items: [], synced: false, error: "Unexpected non-JSON response from Razorpay" };
+    }
+
+    const data = await res.json();
+    const rawItems: any[] = Array.isArray(data?.items) ? data.items : [];
+
+    const items: TransactionRecord[] = rawItems.map((p) => {
+      const notes = p?.notes && typeof p.notes === "object" ? p.notes : {};
+      const status: TransactionStatus =
+        p.status === "captured" || p.status === "authorized"
+          ? "Done"
+          : p.status === "failed"
+          ? "Failed"
+          : "Pending";
+
+      const createdIso = p.created_at
+        ? new Date(Number(p.created_at) * 1000).toISOString()
+        : new Date().toISOString();
+
+      return {
+        id: String(notes.payment_id || p.id),
+        link_token: null,
+        razorpay_payment_id: String(p.id),
+        razorpay_order_id: p.order_id ? String(p.order_id) : null,
+        client_name: notes.client_name ? String(notes.client_name) : null,
+        business_name: notes.business_name ? String(notes.business_name) : (p.description ? String(p.description) : null),
+        phone: notes.phone ? String(notes.phone) : (p.contact ? String(p.contact) : null),
+        email: p.email && p.email !== "void@razorpay.com" ? String(p.email) : null,
+        location: notes.location ? String(notes.location) : null,
+        deadline: notes.deadline ? String(notes.deadline) : null,
+        amount: Math.round(Number(p.amount || 0)) / 100,
+        currency: String(p.currency || "INR"),
+        status,
+        method: p.method ? String(p.method).toUpperCase() : null,
+        vpa: p.vpa ? String(p.vpa) : (p.upi?.vpa ? String(p.upi.vpa) : null),
+        description: p.description ? String(p.description) : null,
+        salesperson_id: null,
+        salesperson_name: null,
+        source: "Razorpay",
+        paid_at: status === "Done" ? createdIso : null,
+        created_at: createdIso,
+      };
+    });
+
+    return { items, synced: true };
+  } catch (err: any) {
+    const message = err?.name === "AbortError" ? "Razorpay sync timed out" : (err?.message || "Razorpay sync unavailable");
+    return { items: [], synced: false, error: message };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Unified Transaction History starting from Monday, 23 Nov 2026 by default.
+ * Merges NexServe portal payment records with live Razorpay transactions.
+ */
+export async function getTransactionHistory(filters?: {
+  fromDate?: string;
+  toDate?: string;
+  status?: TransactionStatus;
+  search?: string;
+  salespersonId?: string;
+  includeRazorpay?: boolean;
+}): Promise<{
+  transactions: TransactionRecord[];
+  fromDate: string;
+  toDate?: string;
+  razorpaySynced: boolean;
+  razorpayError?: string;
+  summary: {
+    totalCollected: number;
+    totalPending: number;
+    totalFailed: number;
+    countDone: number;
+    countPending: number;
+    countFailed: number;
+    totalCount: number;
+  };
+}> {
+  const fromDate = filters?.fromDate || TRANSACTION_HISTORY_START_DATE;
+  const toDate = filters?.toDate || undefined;
+  const includeRazorpay = filters?.includeRazorpay !== false && !filters?.salespersonId;
+
+  const [portalPayments, razorpayResult] = await Promise.all([
+    listClientPayments({
+      salespersonId: filters?.salespersonId,
+      fromDate,
+      toDate,
+    }),
+    includeRazorpay
+      ? fetchRazorpayTransactions({ fromDate, toDate })
+      : Promise.resolve({ items: [] as TransactionRecord[], synced: false, error: undefined }),
+  ]);
+
+  // Map portal payments into unified TransactionRecords
+  const mergedMap = new Map<string, TransactionRecord>();
+  const rzpIdToKey = new Map<string, string>();
+
+  for (const p of portalPayments) {
+    const record: TransactionRecord = {
+      id: p.id,
+      link_token: p.link_token,
+      razorpay_payment_id: p.razorpay_payment_id || null,
+      razorpay_order_id: p.razorpay_order_id || null,
+      client_name: p.client_name,
+      business_name: p.business_name,
+      phone: p.phone,
+      email: null,
+      location: p.location,
+      deadline: p.deadline,
+      amount: p.amount,
+      currency: "INR",
+      status: p.status,
+      method: p.razorpay_payment_id ? "RAZORPAY" : null,
+      vpa: null,
+      description: p.business_name ? `Onboarding & Service Fee for ${p.business_name}` : null,
+      salesperson_id: p.salesperson_id,
+      salesperson_name: p.salesperson_name || null,
+      source: "Portal",
+      paid_at: p.paid_at || null,
+      created_at: p.created_at,
+    };
+    mergedMap.set(p.id, record);
+    if (p.razorpay_payment_id) {
+      rzpIdToKey.set(p.razorpay_payment_id, p.id);
+    }
+  }
+
+  // Merge live Razorpay transactions
+  for (const rzp of razorpayResult.items) {
+    const existingKey =
+      (rzp.razorpay_payment_id && rzpIdToKey.get(rzp.razorpay_payment_id)) ||
+      (mergedMap.has(rzp.id) ? rzp.id : undefined);
+
+    if (existingKey && mergedMap.has(existingKey)) {
+      const existing = mergedMap.get(existingKey)!;
+      mergedMap.set(existingKey, {
+        ...existing,
+        razorpay_payment_id: existing.razorpay_payment_id || rzp.razorpay_payment_id,
+        razorpay_order_id: existing.razorpay_order_id || rzp.razorpay_order_id,
+        method: rzp.method || existing.method,
+        vpa: rzp.vpa || existing.vpa,
+        email: rzp.email || existing.email,
+        status: rzp.status === "Done" ? "Done" : existing.status,
+        paid_at: existing.paid_at || rzp.paid_at,
+        source: "Portal + Razorpay",
+      });
+    } else {
+      mergedMap.set(rzp.razorpay_payment_id || rzp.id, rzp);
+    }
+  }
+
+  let transactions = Array.from(mergedMap.values()).sort((a, b) => {
+    const tsA = Date.parse(a.paid_at || a.created_at) || 0;
+    const tsB = Date.parse(b.paid_at || b.created_at) || 0;
+    return tsB - tsA;
+  });
+
+  if (filters?.status) {
+    transactions = transactions.filter((t) => t.status === filters.status);
+  }
+
+  if (filters?.search) {
+    const q = filters.search.toLowerCase().trim();
+    transactions = transactions.filter(
+      (t) =>
+        (t.client_name && t.client_name.toLowerCase().includes(q)) ||
+        (t.business_name && t.business_name.toLowerCase().includes(q)) ||
+        (t.phone && t.phone.toLowerCase().includes(q)) ||
+        (t.email && t.email.toLowerCase().includes(q)) ||
+        (t.location && t.location.toLowerCase().includes(q)) ||
+        (t.salesperson_name && t.salesperson_name.toLowerCase().includes(q)) ||
+        (t.razorpay_payment_id && t.razorpay_payment_id.toLowerCase().includes(q)) ||
+        (t.vpa && t.vpa.toLowerCase().includes(q))
+    );
+  }
+
+  let totalCollected = 0;
+  let totalPending = 0;
+  let totalFailed = 0;
+  let countDone = 0;
+  let countPending = 0;
+  let countFailed = 0;
+
+  for (const t of transactions) {
+    if (t.status === "Done") {
+      totalCollected += t.amount;
+      countDone += 1;
+    } else if (t.status === "Failed") {
+      totalFailed += t.amount;
+      countFailed += 1;
+    } else {
+      totalPending += t.amount;
+      countPending += 1;
+    }
+  }
+
+  return {
+    transactions,
+    fromDate,
+    toDate,
+    razorpaySynced: razorpayResult.synced,
+    razorpayError: razorpayResult.error,
+    summary: {
+      totalCollected,
+      totalPending,
+      totalFailed,
+      countDone,
+      countPending,
+      countFailed,
+      totalCount: transactions.length,
+    },
+  };
+}
+
+/**
+ * Calculates finance metrics across all client payment records (defaults from Mon 23 Nov 2026).
+ */
+export async function getFinanceMetrics(fromDate: string = TRANSACTION_HISTORY_START_DATE): Promise<{
   totalCollected: number;
   totalPending: number;
   countDone: number;
   countPending: number;
   totalRecords: number;
 }> {
-  const all = await listClientPayments();
-  let totalCollected = 0;
-  let totalPending = 0;
-  let countDone = 0;
-  let countPending = 0;
-
-  for (const item of all) {
-    if (item.status === "Done") {
-      totalCollected += item.amount;
-      countDone += 1;
-    } else {
-      totalPending += item.amount;
-      countPending += 1;
-    }
-  }
+  const { summary } = await getTransactionHistory({ fromDate });
 
   return {
-    totalCollected,
-    totalPending,
-    countDone,
-    countPending,
-    totalRecords: all.length,
+    totalCollected: summary.totalCollected,
+    totalPending: summary.totalPending,
+    countDone: summary.countDone,
+    countPending: summary.countPending,
+    totalRecords: summary.totalCount,
   };
 }

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { requireRole } from "@/lib/auth";
-import { listClientPayments, getFinanceMetrics } from "@/lib/payments";
+import { listClientPayments, getFinanceMetrics, TRANSACTION_HISTORY_START_DATE } from "@/lib/payments";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardHeader, CardBody } from "@/components/ui/card";
 import { Table, TableWrap, Th, Td, Tr } from "@/components/ui/table";
@@ -25,8 +25,8 @@ export default async function FinanceDashboardPage() {
   const session = await requireRole(["finance", "super_admin"]);
 
   const [metrics, payments] = await Promise.all([
-    getFinanceMetrics(),
-    listClientPayments(),
+    getFinanceMetrics(TRANSACTION_HISTORY_START_DATE),
+    listClientPayments({ fromDate: TRANSACTION_HISTORY_START_DATE }),
   ]);
 
   const recentTransactions = payments.slice(0, 8);
@@ -35,13 +35,20 @@ export default async function FinanceDashboardPage() {
     <div className="space-y-6">
       <PageHeader
         title="Finance Dashboard"
-        description="Corporate revenue overview, collections, and client billing lifecycle"
+        description="Corporate revenue overview, collections, and client billing lifecycle (from Mon 23/11/2026)"
         actions={
-          <Button asChild variant="secondary">
-            <Link href="/finance/clients">
-              View All Clients <ArrowRight className="size-4 ml-1" />
-            </Link>
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button asChild variant="secondary">
+              <Link href="/finance/transactions">
+                <Receipt className="size-4 mr-1" /> Transaction History
+              </Link>
+            </Button>
+            <Button asChild variant="secondary">
+              <Link href="/finance/clients">
+                View All Clients <ArrowRight className="size-4 ml-1" />
+              </Link>
+            </Button>
+          </div>
         }
       />
 
